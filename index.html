@@ -387,7 +387,7 @@
 
   <header>
     <div class="hrow">
-      <div class="title">社工大赛题库练习<span id="hdrSub">400 题</span><span id="hdrVer" style="font-size:10.5px;color:#94a3b8;font-weight:400;margin-left:6px">v3.5</span></div>
+      <div class="title">社工大赛题库练习<span id="hdrSub">400 题</span><span id="hdrVer" style="font-size:10.5px;color:#94a3b8;font-weight:400;margin-left:6px">v3.6</span></div>
       <div class="spacer"></div>
       <div class="prog" id="hdrProg">0 / 400</div>
       <button class="iconbtn" id="btnSettings" title="设置" aria-label="设置">⚙</button>
@@ -414,7 +414,7 @@
     <button class="sp-item" id="spImport"><i>⤒</i><span>导入进度</span><small>从文件恢复</small></button>
     <button class="sp-item" id="spBindFile"><i>📎</i><span>绑定保存文件</span><small>电脑端</small></button>
     <button class="sp-item danger" id="spReset"><i>↺</i><span>重置进度</span><small>清空当前模式</small></button>
-    <div class="sp-foot">社工大赛题库练习 <b id="spVer">v3.5</b></div>
+    <div class="sp-foot">社工大赛题库练习 <b id="spVer">v3.6</b></div>
   </div>
 
   <!-- ============ 左侧抽屉：模式 + 分类 ============ -->
@@ -2274,7 +2274,9 @@ function renderCard(){
     badge.style.color = q.p === 'single' ? 'var(--brand)' : '#7e22ce';
   }
   const stemEl = document.getElementById('flashStem');
-  if(stemEl) stemEl.textContent = q.s;
+  // 排序题的题干末尾会带一串 ①②③④…，卡片上答案已经按正确顺序写成正文，
+  // 这里就不再把序号列出来，免得和下面的答案重复、还干扰思考。
+  if(stemEl) stemEl.textContent = reviewStemOf(q);
 
   // 回到「看答案前」状态
   cardFlipped = false;
@@ -2292,6 +2294,24 @@ function renderCard(){
 // 选项形如 ①②③④ 的组合（只有代号，没有实际内容）
 function isOrderCodeOption(s){
   return /^[①②③④⑤⑥⑦⑧]+$/.test(String(s).trim());
+}
+
+// 复习卡片上显示的题干：
+// 排序题的题干里带有 ①…②…③…④… 这样的条目清单，卡片上答案区会按正确顺序
+// 完整写出这些内容，所以题干里那段序号清单要去掉，否则重复且干扰。
+// 注意：只影响复习卡片的显示，选择题模式仍然用原始题干 q.s。
+function reviewStemOf(q){
+  if(!q) return '';
+  const isOrderQ = String(q.a).split('').some(L => {
+    const ix = L.charCodeAt(0) - 65;
+    return q.o[ix] && isOrderCodeOption(q.o[ix]);
+  });
+  if(!isOrderQ) return q.s;
+
+  // 从第一个序号处截断，只留题干正文
+  const cut = q.s.search(/[①②③④⑤⑥⑦⑧]/);
+  if(cut <= 0) return q.s;
+  return q.s.slice(0, cut).trim();
 }
 
 // 从题干里的 ①... ②... 列表，按选项给出的顺序拼出完整内容
