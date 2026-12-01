@@ -387,7 +387,7 @@
 
   <header>
     <div class="hrow">
-      <div class="title">社工大赛题库练习<span id="hdrSub">400 题</span><span id="hdrVer" style="font-size:10.5px;color:#94a3b8;font-weight:400;margin-left:6px">v3.6</span></div>
+      <div class="title">社工大赛题库练习<span id="hdrSub">400 题</span><span id="hdrVer" style="font-size:10.5px;color:#94a3b8;font-weight:400;margin-left:6px">v3.7</span></div>
       <div class="spacer"></div>
       <div class="prog" id="hdrProg">0 / 400</div>
       <button class="iconbtn" id="btnSettings" title="设置" aria-label="设置">⚙</button>
@@ -414,7 +414,7 @@
     <button class="sp-item" id="spImport"><i>⤒</i><span>导入进度</span><small>从文件恢复</small></button>
     <button class="sp-item" id="spBindFile"><i>📎</i><span>绑定保存文件</span><small>电脑端</small></button>
     <button class="sp-item danger" id="spReset"><i>↺</i><span>重置进度</span><small>清空当前模式</small></button>
-    <div class="sp-foot">社工大赛题库练习 <b id="spVer">v3.6</b></div>
+    <div class="sp-foot">社工大赛题库练习 <b id="spVer">v3.7</b></div>
   </div>
 
   <!-- ============ 左侧抽屉：模式 + 分类 ============ -->
@@ -1276,6 +1276,12 @@ function pool(){
   else if(tab === 'single') base = QUESTIONS.filter(q=>q.p==='single');
   else if(tab === 'multi') base = QUESTIONS.filter(q=>q.p==='multi');
   else if(tab === 'miss') base = missList();
+  else if(tab.indexOf('who:') === 0){
+    // 某个人的多选题分工
+    const who = tab.slice(4);
+    const a = ASSIGNEES.find(x => x.key === who);
+    base = a ? QUESTIONS.filter(q => q.p === 'multi' && assigneeOf(q) === a) : [];
+  }
   else base = QUESTIONS.filter(q=>q.t===tab);
 
   // 打过乱题目顺序：按 qOrder 里的顺序重排
@@ -1327,6 +1333,37 @@ function topics(){
   for(const q of QUESTIONS){ if(!seen.includes(q.t)) seen.push(q.t); }
   return seen;
 }
+
+/* ==================== 多人分工（只分多选题） ==================== */
+// 单选题：三个人都要背，不做划分。
+// 多选题：按专题内序号 n 分给三个人，每道题的 n 就是它在所属专题里的题号。
+// 温  41-80, 171-200
+// 张  1-40,  141-170
+// 孙  81-140
+const ASSIGNEES = [
+  { key:'wen',   name:'温', ranges:[[41,80],[171,200]] },
+  { key:'zhang', name:'张', ranges:[[1,40],[141,170]] },
+  { key:'sun',   name:'孙', ranges:[[81,140]] }
+];
+
+// 某道多选题归谁（返回分工对象；单选题返回 null）
+function assigneeOf(q){
+  if(!q || q.p !== 'multi') return null;
+  for(const a of ASSIGNEES){
+    for(const r of a.ranges){
+      if(q.n >= r[0] && q.n <= r[1]) return a;
+    }
+  }
+  return null;
+}
+
+// 某个人的多选题
+function multiOfAssignee(key){
+  const a = ASSIGNEES.find(x => x.key === key);
+  if(!a) return [];
+  return QUESTIONS.filter(q => q.p === 'multi' && q.n >= a.ranges[0][0] && q.n <= a.ranges[a.ranges.length-1][1]
+    && a.ranges.some(r => q.n >= r[0] && q.n <= r[1]));
+}
 function answeredCount(){
   return Object.keys(state.answers).length;
 }
@@ -1362,6 +1399,14 @@ function renderTabs(){
   for(const t of topics()){
     const n = reviewMode ? deckSizeForTab(t) : QUESTIONS.filter(q => q.t === t).length;
     tabs.push({k:t, label:topicShort(t) + ' ' + n});
+  }
+  // 三个人各自负责的多选题（单选题不划分，所有人共用「单选题」那个分类）
+  for(const a of ASSIGNEES){
+    const key = 'who:' + a.key;
+    const n = reviewMode
+      ? QUESTIONS.filter(q => q.p === 'multi' && assigneeOf(q) === a && !(reviewState.answers[q.i] && reviewState.answers[q.i].v === 'know')).length
+      : multiOfAssignee(a.key).length;
+    tabs.push({k:key, label:a.name + ' 的多选 ' + n});
   }
 
   if(el){
@@ -2224,6 +2269,12 @@ function matchTab(q, tab){
   if(!tab || tab === 'all') return true;
   if(tab === 'single') return q.p === 'single';
   if(tab === 'multi')  return q.p === 'multi';
+  if(tab.indexOf('who:') === 0){
+    // 某个人的多选题分工
+    const who = tab.slice(4);
+    const a = ASSIGNEES.find(x => x.key === who);
+    return !!a && q.p === 'multi' && assigneeOf(q) === a;
+  }
   if(tab === 'miss'){
     // 复习里的「不会的」= 判过「不会」的题
     const a = reviewState.answers[q.i];
